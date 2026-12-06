@@ -81,6 +81,7 @@ public final class PrintJobExecutor: ObservableObject {
         case .text:
             selectedSettings.quality = PrinterSettings.highQualityText.quality
             selectedSettings.transport = PrinterSettings.highQualityText.transport
+            selectedSettings.render.horizontalMargin = 0
         case .imageHighQuality:
             selectedSettings.quality = PrinterSettings.highQuality.quality
             selectedSettings.transport = PrinterSettings.highQuality.transport

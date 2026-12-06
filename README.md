@@ -170,13 +170,39 @@ printf '<h1>PT-210 test</h1><p>HTML en CSS</p>\n' \
   | pt210print print --html - --css-inline 'body { font-size: 20px; }'
 ```
 
-Supported options are `--quality text|image-high-quality|custom`, `--copies 1..20`, `--feed-lines 0..20`, `--prepare`, `--timeout SECONDS`, and `--json`. Without `--prepare`, the command prints immediately. With `--prepare`, the job is saved in the app's prepared-jobs list without using Bluetooth. The default timeout is 300 seconds.
+Supported options are `--quality text|image-high-quality|custom`, `--copies 1..20`, `--feed-lines 0..20`, `--prepare`, `--timeout SECONDS`, and `--json`. HTML, Markdown, and plain text can be read from standard input with `-` (for example, `printf '# Heading\nText\n' | pt210print print --markdown -`). Without `--prepare`, the command prints immediately. With `--prepare`, the job is saved in the app's prepared-jobs list without using Bluetooth. The default timeout is 300 seconds.
 
-The default quality is Text for text-like input and Image (High quality) for images. `--file` accepts `.txt`, `.md`, `.markdown`, `.html`, `.htm`, `.jpg`, `.jpeg`, `.png`, `.heic`, and `.heif`. Text and HTML/CSS input are limited to 5 mebibytes per text payload; image input is limited to 25 mebibytes. Standard input is supported for `--html -` and `--text -`.
+The default quality is Text for text-like input and Image (High quality) for images. `--file` accepts `.txt`, `.md`, `.markdown`, `.html`, `.htm`, `.jpg`, `.jpeg`, `.png`, `.heic`, and `.heif`. Text and HTML/CSS input are limited to 5 mebibytes per text payload; image input is limited to 25 mebibytes. Standard input is supported for `--html -`, `--markdown -`, and `--text -`.
 
 Exit status `0` means the app completed or prepared the job. Exit status `2` means invalid command-line input, `3` means the app could not be opened or the timeout expired, and `4` means the app rejected or failed the print job. `--json` prints the app result, including the request identifier, job identifier when available, status, message, error code, and duration.
 
 The command-line interface is intentionally local. It opens no listening port, places payload data in the App Group container rather than in the URL, rejects path traversal in the manifest, keeps JavaScript disabled in the existing HTML renderer, and sends jobs serially. Do not make the App Group container writable by other users. If the app is installed outside `/Users/florisvandesande/Applications/PT210Print.app`, set `PT210PRINT_APP_PATH` to the actual `.app` path.
+
+### Print selected text from Byword or Drafts
+
+Install the macOS Services Quick Action from the repository:
+
+```bash
+./scripts/install_pt210print_services.sh
+```
+
+Select text in Byword or Drafts, then choose **Services → Print to PT-210**. Use **⌘A** first to select the whole note. The action prints immediately through the installed PT-210 Print app. RTF selections containing Markdown syntax and plain-text selections are converted locally to HTML, preserving heading levels, paragraphs, emphasis, and nested lists. Rich-text selections without Markdown syntax keep their rich-text formatting. The converter requires `/usr/bin/python3` and uses only its standard library; it installs no packages and makes no network requests. If the action does not appear, quit and reopen the editor and check **System Settings → Keyboard → Keyboard Shortcuts → Services**.
+
+The selection is rendered at the printer's full 384-pixel width and printed continuously. The default text size is 28 px; headings use 52 px for H1, 44 px for H2, and 36 px for H3. The renderer supports output up to 100,000 pixels in height and rejects taller content instead of silently truncating it. Text and HTML payloads remain limited to 5 MiB. The installer stores its helper, converter, and CLI in `~/Library/Application Support/PT-210 Print/` and the workflow in `~/Library/Services/`. Remove the action with `./scripts/uninstall_pt210print_services.sh`.
+
+The Services action does not add the PT-210 to macOS's general printer list. That would require a separate Bluetooth printer queue/driver.
+
+### Print one-page PDFs from Hazel
+
+Hazel can run [`scripts/hazel_print_rotated_pdf.sh`](scripts/hazel_print_rotated_pdf.sh) as a **Run shell script** action. Set the rule to match PDF files, select **Other…** for the action's script, and choose this executable. Hazel passes the matched file as the first argument. The script rasterizes page 1 at 300 DPI, rotates it 90 degrees clockwise, and sends one copy using Image (High quality). It expects one-page shipping-label PDFs.
+
+PDF conversion uses Poppler's `pdftoppm`. If it is not already available to the script, install it with Homebrew:
+
+```bash
+brew install poppler
+```
+
+The Hazel script uses the installed `pt210print` command when available. Otherwise, it falls back to this repository's `scripts/pt210print` path, so update `print_cli` in the script if you move the repository. Hazel must also be able to access `/Applications/PT210Print.app` and the app's private bridge container.
 
 ## Project structure
 
@@ -190,6 +216,7 @@ ios/
     └── Tests/PT210PrintCoreTests/
 scripts/
 └── pt210print                     macOS shell interface for local print jobs
+    hazel_print_rotated_pdf.sh     Hazel action for rotated, high-quality PDF labels
 ```
 
 The central pipeline is:

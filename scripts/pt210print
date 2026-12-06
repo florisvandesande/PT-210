@@ -9,13 +9,14 @@ requests_root="$bridge_root/Requests"
 results_root="$bridge_root/Results"
 max_text_bytes=$((5 * 1024 * 1024))
 max_image_bytes=$((25 * 1024 * 1024))
+stdin_payload=""
 
 usage() {
     cat <<'USAGE'
 Usage:
   pt210print print --html FILE|- [--css FILE|--css-inline CSS]
   pt210print print --text TEXT|-
-  pt210print print --markdown FILE
+  pt210print print --markdown FILE|-
   pt210print print --file FILE
   pt210print print --image FILE
 
@@ -28,8 +29,8 @@ Options:
   --json
   --help
 
-The HTML form accepts '-' for standard input. CSS is read from a file or
-from --css-inline. The command waits until the app reports completion.
+The HTML and Markdown forms accept '-' for standard input. CSS is read from a
+file or from --css-inline. The command waits until the app reports completion.
 USAGE
 }
 
@@ -57,11 +58,11 @@ check_file() {
 }
 
 check_size() {
-    local path="$1"
+    local file_path="$1"
     local maximum="$2"
     local size
-    size="$(/usr/bin/wc -c < "$path" | tr -d '[:space:]')"
-    (( size <= maximum )) || die 2 "input is too large: $path"
+    size="$(/usr/bin/wc -c < "$file_path" | tr -d '[:space:]')"
+    (( size <= maximum )) || die 2 "input is too large: $file_path"
 }
 
 normalize_quality() {
@@ -205,10 +206,24 @@ if [[ "$source_kind" == "html" && "$html_source" != "-" ]]; then
     check_file "$html_source"
 elif [[ "$source_kind" == "html" ]]; then
     [[ -t 0 ]] && die 2 "--html - requires HTML on standard input"
+    stdin_payload="$(/usr/bin/mktemp "${TMPDIR:-/tmp}/pt210print-html.XXXXXX")"
+    trap '/bin/rm -f -- "$stdin_payload"' EXIT
+    /bin/cat > "$stdin_payload"
+    html_source="$stdin_payload"
 fi
 
 if [[ "$source_kind" == "text" && "$text_value" == "-" ]]; then
     [[ -t 0 ]] && die 2 "--text - requires text on standard input"
+    stdin_payload="$(/usr/bin/mktemp "${TMPDIR:-/tmp}/pt210print-text.XXXXXX")"
+    trap '/bin/rm -f -- "$stdin_payload"' EXIT
+    /bin/cat > "$stdin_payload"
+    check_size "$stdin_payload" "$max_text_bytes"
+elif [[ "$source_kind" == "markdown" && "$payload_source" == "-" ]]; then
+    [[ -t 0 ]] && die 2 "--markdown - requires Markdown on standard input"
+    stdin_payload="$(/usr/bin/mktemp "${TMPDIR:-/tmp}/pt210print-markdown.XXXXXX")"
+    /bin/cat > "$stdin_payload"
+    trap '/bin/rm -f -- "$stdin_payload"' EXIT
+    payload_source="$stdin_payload"
 elif [[ "$source_kind" == "markdown" || "$source_kind" == "file" || "$source_kind" == "image" ]]; then
     check_file "$payload_source"
 fi
@@ -273,7 +288,7 @@ if [[ "$source_kind" == "html" ]]; then
     fi
 elif [[ "$source_kind" == "text" ]]; then
     if [[ "$text_value" == "-" ]]; then
-        /bin/cat > "$request_dir/input"
+        /bin/cat "$stdin_payload" > "$request_dir/input"
     else
         print -rn -- "$text_value" > "$request_dir/input"
     fi

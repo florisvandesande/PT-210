@@ -37,7 +37,9 @@ public final class HTMLRenderer: NSObject, WKNavigationDelegate {
         Task { @MainActor in
             do {
                 let rawHeight = try await webView.evaluateJavaScript("Math.ceil(document.documentElement.scrollHeight)")
-                let height = min(max((rawHeight as? NSNumber)?.doubleValue ?? 1, 1), 30_000)
+                let documentHeight = max((rawHeight as? NSNumber)?.doubleValue ?? 1, 1)
+                guard documentHeight <= 100_000 else { throw PrintError.inputTooLarge }
+                let height = documentHeight
                 webView.frame.size.height = height
                 let image = try await webView.takeSnapshot(configuration: nil)
 #if canImport(UIKit)
@@ -70,7 +72,7 @@ public final class HTMLRenderer: NSObject, WKNavigationDelegate {
         <!doctype html><html><head><meta charset="utf-8">
         <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:">
         <meta name="viewport" content="width=\(width), initial-scale=1">
-        <style>html,body{margin:0;padding:0;width:\(width)px;background:#fff;color:#000;overflow-x:hidden;font:22px/1.35 -apple-system,BlinkMacSystemFont,sans-serif;overflow-wrap:anywhere}img{max-width:100%;height:auto}pre{white-space:pre-wrap;font:17px ui-monospace,monospace}table{width:100%;border-collapse:collapse}td,th{border:1px solid #000;padding:4px}\(css ?? "")</style>
+        <style>html,body{margin:0;padding:0;width:\(width)px;background:#fff;color:#000;overflow-x:hidden;font:28px/1.35 -apple-system,BlinkMacSystemFont,sans-serif;overflow-wrap:anywhere}h1{font-size:52px;line-height:1.15}h2{font-size:44px;line-height:1.15}h3{font-size:36px;line-height:1.2}img{max-width:100%;height:auto}pre{white-space:pre-wrap;font:17px ui-monospace,monospace}table{width:100%;border-collapse:collapse}td,th{border:1px solid #000;padding:4px}\(css ?? "")</style>
         </head><body>\(html)</body></html>
         """
     }

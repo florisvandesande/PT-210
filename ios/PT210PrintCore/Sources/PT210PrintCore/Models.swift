@@ -313,7 +313,7 @@ public struct RenderSettings: Codable, Sendable, Equatable {
     public var horizontalMargin: Int = 8
     public var topMargin: Int = 8
     public var bottomMargin: Int = 8
-    public var textFontSize: Double = 22
+    public var textFontSize: Double = 28
     public var lineSpacing: Double = 5
     public var alignment: PrintAlignment = .leading
     public var imageScaling: ImageScalingMode = .fitWidth
